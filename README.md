@@ -73,7 +73,11 @@ Every generated or updated README is assembled in canonical order from general (
 
 ## Installation
 
-Place the `readme-craft/` folder in `~/.gemini/config/plugins/readme-craft/` (a symlink works while developing), then enable it from the Antigravity Customizations page.
+Clone this repository into your Antigravity plugins directory (or symlink a local checkout while developing), then enable it from the Antigravity Customizations page:
+
+```bash
+git clone https://github.com/groovybronx/readme-craft.git ~/.gemini/config/plugins/readme-craft
+```
 
 ## Usage
 
