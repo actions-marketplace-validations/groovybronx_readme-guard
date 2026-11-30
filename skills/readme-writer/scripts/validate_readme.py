@@ -31,8 +31,19 @@ LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)\s*([\w+-]*)")
 MAKE_TARGET_RE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", re.MULTILINE)
+# Built-in subcommands for pnpm/yarn that are not package.json script names.
+NODE_BUILTIN_SUBCOMMANDS: frozenset[str] = frozenset({
+    "add", "audit", "config", "create", "dlx", "env", "exec", "info", "init",
+    "install", "link", "list", "login", "logout", "outdated", "pack", "publish",
+    "remove", "run", "run-script", "store", "unlink", "update", "upgrade",
+    "whoami", "why",
+})
+IGNORED_WALK_DIRS: frozenset[str] = frozenset({
+    ".git", ".mypy_cache", ".pytest_cache", ".venv", "__pycache__", "build", "dist", "node_modules", "venv",
+})
+INLINE_CODE_RE = re.compile(r"`[^`]*`")
 PLACEHOLDER_RE = re.compile(
-    r"\bTODO\b|\bFIXME\b|your[-_]username|<project[-_ ]name>|lorem ipsum"
+    r"\bTODO\b|\bFIXME\b|OWNER/REPO|your[-_]username|<project[-_ ]name>|lorem ipsum"
     r"|(?<![A-Za-z0-9_])<(?:[A-Z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+)*|[a-z]+(?:-[a-z]+)+|default|params|functionName|language)>",
     re.IGNORECASE,
 )
@@ -125,7 +136,8 @@ def check_links(
 ) -> list[Finding]:
     findings: list[Finding] = []
     for number, line in prose:
-        for match in LINK_RE.finditer(line):
+        cleaned = INLINE_CODE_RE.sub("", line)
+        for match in LINK_RE.finditer(cleaned):
             target = match.group(1).strip("<>")
             if re.match(r"^(https?://|mailto:)", target):
                 findings.append(Finding("info", "external-link", f"External URL not checked: {target}", number))
@@ -173,7 +185,7 @@ def load_make_targets(root: Path) -> set[str] | None:
         raise ValidationError(f"Cannot read {path}: {exc}") from exc
 
 
-def load_python_scripts(root: Path) -> set[str] | None:
+def _load_pyproject_toml(root: Path) -> dict[str, object] | None:
     path = root / "pyproject.toml"
     if not path.is_file():
         return None
@@ -181,6 +193,24 @@ def load_python_scripts(root: Path) -> set[str] | None:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ValidationError(f"Cannot read {path}: {exc}") from exc
+    return data
+
+
+def _load_cargo_toml(root: Path) -> dict[str, object] | None:
+    path = root / "Cargo.toml"
+    if not path.is_file():
+        return None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ValidationError(f"Cannot read {path}: {exc}") from exc
+    return data
+
+
+def load_python_scripts(root: Path) -> set[str] | None:
+    data = _load_pyproject_toml(root)
+    if data is None:
+        return None
     names: set[str] = set()
     project = data.get("project")
     if isinstance(project, dict):
@@ -208,6 +238,8 @@ def check_command(tokens: list[str], root: Path, line: int) -> list[Finding]:
         if args[:1] in (["run"], ["run-script"]) and len(args) > 1:
             script = args[1]
         elif tool == "npm" and args[:1] in (["test"], ["start"]):
+            script = args[0]
+        elif tool in {"pnpm", "yarn"} and args and args[0] not in NODE_BUILTIN_SUBCOMMANDS:
             script = args[0]
         if script is None:
             return []
@@ -324,7 +356,7 @@ def check_sections(
 
 
 def has_license_declaration(root: Path) -> bool:
-    """True if a LICENSE-like file exists or package.json/pyproject.toml declares a license."""
+    """True if a LICENSE-like file exists or package.json/pyproject.toml/Cargo.toml declares a license."""
     if any(
         entry.is_file() and entry.name.lower().startswith(("license", "licence", "copying"))
         for entry in root.iterdir()
@@ -333,14 +365,15 @@ def has_license_declaration(root: Path) -> bool:
     data = _load_package_json(root)
     if data is not None and bool(data.get("license")):
         return True
-    pyproject = root / "pyproject.toml"
-    if pyproject.is_file():
-        try:
-            py_data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError) as exc:
-            raise ValidationError(f"Cannot read {pyproject}: {exc}") from exc
+    py_data = _load_pyproject_toml(root)
+    if py_data is not None:
         project = py_data.get("project")
         if isinstance(project, dict) and bool(project.get("license")):
+            return True
+    cargo_data = _load_cargo_toml(root)
+    if cargo_data is not None:
+        package = cargo_data.get("package")
+        if isinstance(package, dict) and (bool(package.get("license")) or bool(package.get("license-file"))):
             return True
     return False
 
@@ -391,45 +424,84 @@ def check_badges(headings: list[Heading], prose: list[tuple[int, str]]) -> list[
     return findings
 
 
-def validate(readme: Path, root: Path) -> list[Finding]:
+def _discover_readmes(root: Path) -> list[Path]:
+    """Recursively find README.md files under root, skipping ignored directories."""
+    found: list[Path] = []
+    for current in sorted(root.iterdir()):
+        if current.is_dir():
+            if current.name in IGNORED_WALK_DIRS:
+                continue
+            found.extend(_discover_readmes(current))
+        elif current.is_file() and current.name.lower() == "readme.md":
+            found.append(current)
+    return found
+
+
+def validate(readme: Path, root: Path, link_root: Path | None = None) -> list[Finding]:
     if not readme.is_file():
         raise ValidationError(f"README not found: {readme}")
     if not root.is_dir():
         raise ValidationError(f"Root is not a directory: {root}")
+    resolved_root = root.resolve()
+    resolved_link_root = link_root.resolve() if link_root is not None else resolved_root
     try:
         text = readme.read_text(encoding="utf-8")
     except OSError as exc:
         raise ValidationError(f"Cannot read {readme}: {exc}") from exc
     headings, blocks, prose = parse_markdown(text)
-    findings = check_links(prose, readme.resolve().parent, root.resolve(), anchors_of(headings))
-    findings += check_commands(blocks, root.resolve())
+    findings = check_links(prose, readme.resolve().parent, resolved_link_root, anchors_of(headings))
+    findings += check_commands(blocks, resolved_root)
     findings += check_placeholders(text)
     findings += check_sections(headings, prose, blocks)
     findings += check_badges(headings, prose)
-    findings += check_license_consistency(headings, root.resolve())
-    findings += check_undocumented_scripts(text, root.resolve())
+    findings += check_license_consistency(headings, resolved_root)
+    findings += check_undocumented_scripts(text, resolved_root)
     return sorted(findings, key=lambda finding: (finding.line, finding.code))
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate a README against its repository.")
-    parser.add_argument("readme", type=Path, help="Path to the README file")
+    parser.add_argument("readme", nargs="?", type=Path, default=Path("README.md"), help="Path to the README file")
     parser.add_argument("--root", type=Path, default=Path("."), help="Repository root (default: .)")
     parser.add_argument("--json", action="store_true", help="Emit findings as JSON")
+    parser.add_argument("--strict", action="store_true", help="Exit with code 1 on warnings as well as errors")
+    parser.add_argument("--recursive", action="store_true", help="Validate all README.md files under --root")
     args = parser.parse_args(argv)
+    fail_severities = {"error", "warning"} if args.strict else {"error"}
     try:
-        findings = validate(args.readme, args.root)
+        if args.recursive:
+            if not args.root.is_dir():
+                raise ValidationError(f"Root is not a directory: {args.root}")
+            readmes = _discover_readmes(args.root)
+            if not readmes:
+                raise ValidationError(f"No README.md files found under {args.root}")
+            results: list[tuple[Path, list[Finding]]] = [
+                (path, validate(path, path.parent, link_root=args.root)) for path in readmes
+            ]
+        else:
+            results = [(args.readme, validate(args.readme, args.root))]
     except ValidationError as exc:
         print(f"validate_readme: {exc}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps([finding.__dict__ for finding in findings], indent=2))
+        if args.recursive:
+            payload = [
+                {"file": str(path), **finding.__dict__}
+                for path, items in results
+                for finding in items
+            ]
+        else:
+            payload = [finding.__dict__ for _, items in results for finding in items]
+        print(json.dumps(payload, indent=2))
     else:
-        for finding in findings:
-            print(f"{args.readme}:{finding.line}: {finding.severity} [{finding.code}] {finding.message}")
-        errors = sum(1 for finding in findings if finding.severity == "error")
-        print(f"{errors} error(s), {sum(1 for f in findings if f.severity == 'warning')} warning(s)")
-    return 1 if any(finding.severity == "error" for finding in findings) else 0
+        all_findings = [finding for _, items in results for finding in items]
+        for path, items in results:
+            for finding in items:
+                print(f"{path}:{finding.line}: {finding.severity} [{finding.code}] {finding.message}")
+        errors = sum(1 for finding in all_findings if finding.severity == "error")
+        warnings = sum(1 for finding in all_findings if finding.severity == "warning")
+        print(f"{errors} error(s), {warnings} warning(s)")
+    return 1 if any(finding.severity in fail_severities for _, items in results for finding in items) else 0
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 # README Craft
 
+[![CI](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml/badge.svg)](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 
@@ -97,16 +98,17 @@ The agent follows the quality bar in [resources/checklist.md](skills/readme-writ
 python3 skills/readme-writer/scripts/validate_readme.py README.md --root .
 ```
 
-Pass `--json` for machine-readable output:
+Pass `--json` for machine-readable output, `--strict` to fail on warnings as well, or `--recursive` to validate all `README.md` files in a monorepo:
 
 ```bash
-python3 skills/readme-writer/scripts/validate_readme.py README.md --root . --json
+python3 skills/readme-writer/scripts/validate_readme.py README.md --root . --json --strict
+python3 skills/readme-writer/scripts/validate_readme.py --root . --recursive
 ```
 
 Exit codes:
 
-- `0`: no errors (warnings and info notes may still be printed)
-- `1`: one or more `error` findings (`broken-link`, `broken-anchor`, `missing-manifest`, `unknown-script`, `unknown-target`)
+- `0`: no errors (warnings and info notes may still be printed unless `--strict` is set)
+- `1`: one or more `error` findings (`broken-link`, `broken-anchor`, `missing-manifest`, `unknown-script`, `unknown-target`), or `warning` findings when `--strict` is set
 - `2`: usage or I/O error (missing README, invalid JSON/TOML manifest)
 
 ## Configuration

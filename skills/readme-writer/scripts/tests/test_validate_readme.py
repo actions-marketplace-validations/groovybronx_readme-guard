@@ -169,6 +169,54 @@ class ValidateReadmeTest(unittest.TestCase):
         self.assertEqual(vr.main([str(readme), "--root", str(self.root)]), 1)
         self.assertEqual(vr.main([str(self.root / "absent.md")]), 2)
 
+    def test_inline_code_links_are_ignored(self) -> None:
+        (self.root / "LICENSE").write_text("MIT", encoding="utf-8")
+        body = "# T\n\nIntro with `[example](nope.md)` inline.\n\n## Usage\n\nx\n\n## License\n\nMIT\n"
+        self.assertEqual(self.codes(body, "error"), [])
+
+    def test_owner_repo_placeholder_detected(self) -> None:
+        self.assertIn(
+            "placeholder",
+            self.codes(GOOD_HEAD + "[![CI](https://github.com/OWNER/REPO/badge.svg)](https://github.com/OWNER/REPO)\n", "warning"),
+        )
+
+    def test_pnpm_and_yarn_direct_scripts(self) -> None:
+        (self.root / "package.json").write_text('{"scripts": {"build": "x"}}', encoding="utf-8")
+        ok = GOOD_HEAD + "```bash\npnpm build\nyarn build\nyarn tsc\n```\n"
+        bad = GOOD_HEAD + "```bash\npnpm deploy\n```\n"
+        self.assertEqual(self.codes(ok, "error"), [])
+        self.assertEqual(self.codes(bad, "error"), ["unknown-script"])
+
+    def test_license_field_in_cargo_toml_counts(self) -> None:
+        (self.root / "Cargo.toml").write_text('[package]\nname = "demo"\nlicense = "MIT"\n', encoding="utf-8")
+        body = "# T\n\nIntro.\n\n## Usage\n\nx\n\n## License\n\nMIT\n"
+        self.assertNotIn("license-undeclared", self.codes(body, "warning"))
+        (self.root / "Cargo.toml").write_text("[package\n", encoding="utf-8")
+        with self.assertRaises(vr.ValidationError):
+            self.run_readme(body)
+
+    def test_strict_flag_fails_on_warnings(self) -> None:
+        readme = self.root / "README.md"
+        readme.write_text(GOOD_HEAD, encoding="utf-8")
+        self.assertEqual(vr.main([str(readme), "--root", str(self.root), "--strict"]), 1)
+        (self.root / "LICENSE").write_text("MIT", encoding="utf-8")
+        self.assertEqual(vr.main([str(readme), "--root", str(self.root), "--strict"]), 0)
+
+    def test_recursive_monorepo_validation(self) -> None:
+        (self.root / "LICENSE").write_text("MIT", encoding="utf-8")
+        (self.root / "README.md").write_text(GOOD_HEAD, encoding="utf-8")
+        pkg = self.root / "packages" / "a"
+        pkg.mkdir(parents=True)
+        (pkg / "package.json").write_text('{"license": "MIT", "scripts": {"test": "echo ok"}}', encoding="utf-8")
+        (pkg / "README.md").write_text(
+            "# Pkg A\n\nSubpackage.\n\n## Usage\n\n```bash\npnpm test\n```\n\n## License\n\nSee [LICENSE](../../LICENSE).\n",
+            encoding="utf-8",
+        )
+        ignored = self.root / "node_modules" / "dep"
+        ignored.mkdir(parents=True)
+        (ignored / "README.md").write_text("# Broken [link](missing.md)\n", encoding="utf-8")
+        self.assertEqual(vr.main(["--root", str(self.root), "--recursive", "--strict"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

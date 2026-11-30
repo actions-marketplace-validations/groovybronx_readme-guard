@@ -65,4 +65,6 @@ Run from the repository root:
 python3 <plugin>/skills/readme-writer/scripts/validate_readme.py README.md --root .
 ```
 
-Fix every `error` and review each `warning`. The script never executes README commands and never fetches external URLs. Exit codes: `0` clean, `1` errors found, `2` usage or I/O error. Then confirm the quality bar in `resources/checklist.md`.
+For CI or strict checks, pass `--strict` (exit `1` on warnings too). For monorepos, pass `--recursive --root .` to validate every `README.md` against its local package manifest while resolving relative links across the repository.
+
+Fix every `error` and review each `warning`. The script never executes README commands and never fetches external URLs. Exit codes: `0` clean, `1` errors found (or warnings with `--strict`), `2` usage or I/O error. Then confirm the quality bar in `resources/checklist.md`.
