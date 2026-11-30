@@ -116,6 +116,35 @@ class ValidateReadmeTest(unittest.TestCase):
 
     def test_placeholders_detected(self) -> None:
         self.assertIn("placeholder", self.codes(GOOD_HEAD + "TODO write more\n", "warning"))
+        self.assertIn("placeholder", self.codes(GOOD_HEAD + "git clone <repository-url>\n", "warning"))
+        self.assertIn("placeholder", self.codes(GOOD_HEAD + "License: <SPDX>\n", "warning"))
+        self.assertNotIn("placeholder", self.codes(GOOD_HEAD + "<details><summary>More</summary><br></details>\n", "warning"))
+        self.assertNotIn("placeholder", self.codes(GOOD_HEAD + "See <https://example.com> and `Array<string>`.\n", "warning"))
+
+    def test_empty_section_warned(self) -> None:
+        (self.root / "LICENSE").write_text("MIT", encoding="utf-8")
+        body = "# T\n\nIntro.\n\n## Features\n\n## Usage\n\nRun it.\n\n## License\n\nMIT\n"
+        self.assertIn("empty-section", self.codes(body, "warning"))
+        with_code = "# T\n\nIntro.\n\n## Usage\n\n```bash\necho hi\n```\n\n## License\n\nMIT\n"
+        self.assertNotIn("empty-section", self.codes(with_code, "warning"))
+        with_h3 = "# T\n\nIntro.\n\n## Usage\n\n### CLI\n\nRun it.\n\n## License\n\nMIT\n"
+        self.assertNotIn("empty-section", self.codes(with_h3, "warning"))
+
+    def test_license_field_in_pyproject_counts(self) -> None:
+        (self.root / "pyproject.toml").write_text('[project]\nname = "demo"\nlicense = {text = "MIT"}\n', encoding="utf-8")
+        body = "# T\n\nIntro.\n\n## Usage\n\nx\n\n## License\n\nMIT\n"
+        self.assertNotIn("license-undeclared", self.codes(body, "warning"))
+
+    def test_unlinked_and_too_many_badges_warned(self) -> None:
+        (self.root / "LICENSE").write_text("MIT", encoding="utf-8")
+        unlinked = "# T\n\n![License](https://img.shields.io/badge/license-MIT-blue.svg)\n\nIntro.\n\n## Usage\n\nx\n\n## License\n\nMIT\n"
+        self.assertIn("unlinked-badge", self.codes(unlinked, "warning"))
+        six_badges = "\n".join(
+            f"[![B{i}](https://img.shields.io/badge/b-{i}-blue.svg)](LICENSE)" for i in range(6)
+        )
+        many = f"# T\n\n{six_badges}\n\nIntro.\n\n## Usage\n\nx\n\n## License\n\nMIT\n"
+        self.assertIn("too-many-badges", self.codes(many, "warning"))
+        self.assertNotIn("unlinked-badge", self.codes(many, "warning"))
 
     def test_missing_sections_warned(self) -> None:
         codes = self.codes("# Only title\n", "warning")

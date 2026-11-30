@@ -32,10 +32,17 @@ HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)\s*([\w+-]*)")
 MAKE_TARGET_RE = re.compile(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", re.MULTILINE)
 PLACEHOLDER_RE = re.compile(
-    r"\bTODO\b|\bFIXME\b|your[-_]username|<project[-_ ]name>|lorem ipsum",
+    r"\bTODO\b|\bFIXME\b|your[-_]username|<project[-_ ]name>|lorem ipsum"
+    r"|(?<![A-Za-z0-9_])<(?:[A-Z][A-Za-z0-9_-]*(?:\s+[A-Za-z0-9_-]+)*|[a-z]+(?:-[a-z]+)+|default|params|functionName|language)>",
     re.IGNORECASE,
 )
 COMMAND_SPLIT_RE = re.compile(r"&&|\|\||;|\|")
+BADGE_IMAGE_RE = re.compile(
+    r"!\[[^\]]*\]\(([^)\s]*(?:img\.shields\.io|badge\.svg|codecov\.io|api\.scorecard\.dev)[^)\s]*)(?:\s+\"[^\"]*\")?\)"
+)
+CLICKABLE_BADGE_RE = re.compile(
+    r"\[!\[[^\]]*\]\(([^)\s]*(?:img\.shields\.io|badge\.svg|codecov\.io|api\.scorecard\.dev)[^)\s]*)(?:\s+\"[^\"]*\")?\)\]\([^)\s]+\)"
+)
 
 
 class ValidationError(Exception):
@@ -265,14 +272,22 @@ def check_commands(blocks: list[CodeBlock], root: Path) -> list[Finding]:
 
 
 def check_placeholders(text: str) -> list[Finding]:
-    return [
-        Finding("warning", "placeholder", f"Placeholder text found: {match.group(0)}", number)
-        for number, line in enumerate(text.splitlines(), start=1)
-        for match in PLACEHOLDER_RE.finditer(line)
-    ]
+    findings: list[Finding] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for match in PLACEHOLDER_RE.finditer(line):
+            token = match.group(0)
+            if token.startswith("<") and token.endswith(">"):
+                inner = token[1:-1]
+                # Keep case sensitivity for uppercase/camelCase template tokens vs plain HTML tags.
+                if inner.islower() and "-" not in inner and inner not in {"default", "params", "language"}:
+                    continue
+            findings.append(Finding("warning", "placeholder", f"Placeholder text found: {token}", number))
+    return findings
 
 
-def check_sections(headings: list[Heading], prose: list[tuple[int, str]]) -> list[Finding]:
+def check_sections(
+    headings: list[Heading], prose: list[tuple[int, str]], blocks: list[CodeBlock]
+) -> list[Finding]:
     findings: list[Finding] = []
     titles = [heading.text.lower() for heading in headings]
     h1 = next((heading for heading in headings if heading.level == 1), None)
@@ -291,18 +306,43 @@ def check_sections(headings: list[Heading], prose: list[tuple[int, str]]) -> lis
         findings.append(Finding("warning", "missing-usage", "No Installation, Usage or Getting Started section", 1))
     if not any(any(word in title for word in LICENSE_WORDS) for title in titles):
         findings.append(Finding("warning", "missing-license", "No License section", 1))
+    for idx, heading in enumerate(headings):
+        if heading.level != 2:
+            continue
+        next_line = next(
+            (other.line for other in headings[idx + 1 :] if other.level <= heading.level),
+            float("inf"),
+        )
+        has_body = any(
+            line.strip() for number, line in prose if heading.line < number < next_line
+        ) or any(
+            heading.line < block.start_line < next_line for block in blocks
+        )
+        if not has_body:
+            findings.append(Finding("warning", "empty-section", f"Section '{heading.text}' has no content", heading.line))
     return findings
 
 
 def has_license_declaration(root: Path) -> bool:
-    """True if a LICENSE-like file exists or package.json declares a license."""
+    """True if a LICENSE-like file exists or package.json/pyproject.toml declares a license."""
     if any(
         entry.is_file() and entry.name.lower().startswith(("license", "licence", "copying"))
         for entry in root.iterdir()
     ):
         return True
     data = _load_package_json(root)
-    return data is not None and bool(data.get("license"))
+    if data is not None and bool(data.get("license")):
+        return True
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            py_data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            raise ValidationError(f"Cannot read {pyproject}: {exc}") from exc
+        project = py_data.get("project")
+        if isinstance(project, dict) and bool(project.get("license")):
+            return True
+    return False
 
 
 def check_license_consistency(headings: list[Heading], root: Path) -> list[Finding]:
@@ -327,6 +367,30 @@ def check_undocumented_scripts(text: str, root: Path) -> list[Finding]:
     ]
 
 
+def check_badges(headings: list[Heading], prose: list[tuple[int, str]]) -> list[Finding]:
+    """Warn when badges are not clickable or more than 5 appear in the header."""
+    findings: list[Finding] = []
+    first_h2 = next((heading.line for heading in headings if heading.level == 2), None)
+    header_badges = 0
+    first_badge_line = 1
+    for number, line in prose:
+        clickable_spans = [match.span() for match in CLICKABLE_BADGE_RE.finditer(line)]
+        for match in BADGE_IMAGE_RE.finditer(line):
+            if first_h2 is None or number < first_h2:
+                if header_badges == 0:
+                    first_badge_line = number
+                header_badges += 1
+            if not any(start <= match.start() and match.end() <= end for start, end in clickable_spans):
+                findings.append(
+                    Finding("warning", "unlinked-badge", "Badge is not clickable (wrap it in a Markdown link)", number)
+                )
+    if header_badges > 5:
+        findings.append(
+            Finding("warning", "too-many-badges", f"Header has {header_badges} badges (recommended maximum is 5)", first_badge_line)
+        )
+    return findings
+
+
 def validate(readme: Path, root: Path) -> list[Finding]:
     if not readme.is_file():
         raise ValidationError(f"README not found: {readme}")
@@ -340,7 +404,8 @@ def validate(readme: Path, root: Path) -> list[Finding]:
     findings = check_links(prose, readme.resolve().parent, root.resolve(), anchors_of(headings))
     findings += check_commands(blocks, root.resolve())
     findings += check_placeholders(text)
-    findings += check_sections(headings, prose)
+    findings += check_sections(headings, prose, blocks)
+    findings += check_badges(headings, prose)
     findings += check_license_consistency(headings, root.resolve())
     findings += check_undocumented_scripts(text, root.resolve())
     return sorted(findings, key=lambda finding: (finding.line, finding.code))

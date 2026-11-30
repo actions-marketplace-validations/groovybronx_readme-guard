@@ -11,10 +11,11 @@ Inspired by the modular-section approach of readme.so: a README is a list of wel
 
 ### 1. Analyze the repository
 
-Read, when present: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Makefile`, `LICENSE*`, CI files, and the top-level directory layout. Extract:
+Read, when present: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Makefile`, `plugin.json`, `skills/*/SKILL.md`, `rules/AGENTS.md`, `hooks.json`, `LICENSE*`, `.github/workflows/*`, `.github/FUNDING.yml`, resource/template directories (`resources/`, `templates/`, `schemas/`), and the top-level directory layout. Extract:
 
-- project name, purpose, and project type (library, CLI, app, plugin);
+- project name, purpose, repository URL (`repository` field or git remote), and project type (library, CLI, app, plugin);
 - real install, build, run, and test commands (from scripts/targets, never invented);
+- exposed components (skills, rules, CLI flags/exit codes, section templates, schemas, or checks);
 - license identifier and existing README content to preserve.
 
 ### 2. Choose the sections
@@ -34,7 +35,7 @@ Templates live in `resources/sections/`. Pick by project type:
 | `roadmap`                                | optional | optional | optional | optional |
 | `contributing`, `license`                |    ✔     |    ✔     |    ✔     |    ✔     |
 
-Final order: title, description, features, screenshots, prerequisites, installation, usage, configuration, API reference, testing, project structure, roadmap, contributing, license.
+Final order: title, description, (optional Table of Contents when the README has 6 or more `##` sections), features, screenshots, prerequisites, installation, usage, configuration, API reference, testing, project structure, roadmap, contributing, license.
 
 ### 3. Resolve the license
 
@@ -50,6 +51,8 @@ Never pick a license on the user's behalf and never change an existing license w
 ### 4. Draft
 
 - Read each chosen template, fill the skeleton using data from step 1 and the license from step 3.
+- Document exposed components concretely (for example, list available section templates, CLI flags and exit codes, plugin skills/rules, or validator checks) rather than summarizing them in a single generic bullet.
+- Add 3 to 5 clickable badges in `title-badges` following `resources/badges.md` (never invent `OWNER/REPO` or unconfigured services), and an optional Table of Contents after the description when the README has 6 or more `##` headings.
 - Remove any section you cannot fill with real information instead of leaving a placeholder.
 - When a README already exists, update outdated sections in place and keep valuable content.
 - Language: English by default; produce a French version only if asked, as `README.fr.md`.

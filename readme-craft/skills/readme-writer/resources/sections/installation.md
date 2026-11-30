@@ -1,4 +1,4 @@
-Source: package manager lockfile (pick the matching manager), manifest `bin`/`name`, existing install docs. Never mention a package registry the project is not published to.
+Source: package manager lockfile (pick the matching manager), manifest `bin`/`name`, plugin install layout (`~/.gemini/config/plugins/<name>/`), or existing install docs. Never mention a package registry the project is not published to.
 
 ````markdown
 ## Installation
