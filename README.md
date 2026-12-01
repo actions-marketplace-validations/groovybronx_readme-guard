@@ -1,6 +1,6 @@
-# README Craft
+# Readme Guard
 
-[![CI](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml/badge.svg)](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml)
+[![CI](https://github.com/groovybronx/readme-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/groovybronx/readme-guard/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 
@@ -79,7 +79,7 @@ Every generated or updated README is assembled in canonical order from general (
 Clone this repository into your Antigravity plugins directory (or symlink a local checkout while developing), then enable it from the Antigravity Customizations page:
 
 ```bash
-git clone https://github.com/groovybronx/readme-craft.git ~/.gemini/config/plugins/readme-craft
+git clone https://github.com/groovybronx/readme-guard.git ~/.gemini/config/plugins/readme-guard
 ```
 
 ## Usage
@@ -119,7 +119,7 @@ Add to `.pre-commit-config.yaml` in any repository:
 
 ```yaml
 repos:
-  - repo: https://github.com/groovybronx/readme-craft
+  - repo: https://github.com/groovybronx/readme-guard
     rev: v1.1.0
     hooks:
       - id: validate-readme
@@ -131,7 +131,7 @@ Add to a workflow in `.github/workflows/`:
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: groovybronx/readme-craft@v1.1.0
+- uses: groovybronx/readme-guard@v1.1.0
   with:
     strict: "true"
     recursive: "true"
@@ -140,7 +140,7 @@ Add to a workflow in `.github/workflows/`:
 ## Configuration
 
 - **Always-on behavior**: [rules/AGENTS.md](rules/AGENTS.md) defines two rules (`Skill-first` for substantial edits, `Real data only`).
-- **Automatic validation hook**: [hooks.json](hooks.json) configures `readme-craft-track` (`PostToolUse`) and `readme-craft-validate` (`Stop`). Set `"enabled": false` on either hook in `hooks.json` to disable it.
+- **Automatic validation hook**: [hooks.json](hooks.json) configures `readme-guard-track` (`PostToolUse`) and `readme-guard-validate` (`Stop`). Set `"enabled": false` on either hook in `hooks.json` to disable it.
 - **Section templates**: Customize or extend the Markdown skeletons in [skills/readme-writer/resources/sections/](skills/readme-writer/resources/sections).
 - **Badges & licenses**: Edit [skills/readme-writer/resources/badges.md](skills/readme-writer/resources/badges.md) for badge presets or [skills/readme-writer/resources/licenses.md](skills/readme-writer/resources/licenses.md) to adjust the interactive license choices.
 
@@ -154,7 +154,7 @@ python3 -m unittest discover -s hooks/tests -v
 ## Project Structure
 
 ```text
-readme-craft/
+readme-guard/
 ├── plugin.json                              # Plugin manifest and suggested prompts
 ├── hooks.json                               # PostToolUse + Stop validation hooks
 ├── action.yml                               # Composite GitHub Action
@@ -172,7 +172,7 @@ readme-craft/
 │   └── tests/
 │       └── test_readme_guard.py             # Hook unit tests
 ├── rules/
-│   └── AGENTS.md                            # Always-on README Craft rules
+│   └── AGENTS.md                            # Always-on Readme Guard rules
 └── skills/
     └── readme-writer/
         ├── SKILL.md                         # 5-step README authoring workflow

@@ -23,7 +23,7 @@ MAX_REPORTED_ERRORS = 20
 def _state_file(conversation_id: str) -> Path:
     safe_id = re.sub(r"[^A-Za-z0-9_-]", "_", conversation_id) or "default"
     plugin_data = os.environ.get("PLUGIN_DATA")
-    base = Path(plugin_data) / "state" if plugin_data else Path(tempfile.gettempdir()) / "readme-craft"
+    base = Path(plugin_data) / "state" if plugin_data else Path(tempfile.gettempdir()) / "readme-guard"
     return base / f"{safe_id}.json"
 
 
@@ -149,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = handle_stop(payload)
         except Exception as exc:
-            result = {"decision": "continue", "reason": f"readme-craft hook failed: {exc}"}
+            result = {"decision": "continue", "reason": f"readme-guard hook failed: {exc}"}
         print(json.dumps(result))
         return 0
     print(f"Usage: {Path(__file__).name} [track|stop]", file=sys.stderr)

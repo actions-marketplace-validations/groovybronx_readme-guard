@@ -1,5 +1,5 @@
 {
-  "readme-craft-track": {
+  "readme-guard-track": {
     "PostToolUse": [
       {
         "matcher": "*",
@@ -13,7 +13,7 @@
       }
     ]
   },
-  "readme-craft-validate": {
+  "readme-guard-validate": {
     "Stop": [
       {
         "type": "command",

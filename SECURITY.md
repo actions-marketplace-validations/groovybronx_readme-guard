@@ -6,9 +6,9 @@ Only the latest version on the `main` branch is actively maintained and receives
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in `readme-craft`, please **do not** open a public issue.
+If you discover a security vulnerability in `readme-guard`, please **do not** open a public issue.
 
-Instead, report it privately using [GitHub Private Vulnerability Reporting](https://github.com/groovybronx/readme-craft/security/advisories/new).
+Instead, report it privately using [GitHub Private Vulnerability Reporting](https://github.com/groovybronx/readme-guard/security/advisories/new).
 
 Please include:
 

@@ -1,4 +1,4 @@
-name: README Craft Validator
+name: Readme Guard Validator
 description: Validate README links, anchors, cited commands, and placeholders against repository manifests.
 inputs:
   readme:
@@ -20,7 +20,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Run README Craft validator
+    - name: Run Readme Guard validator
       shell: bash
       env:
         README: ${{ inputs.readme }}

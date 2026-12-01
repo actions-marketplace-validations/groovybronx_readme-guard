@@ -91,7 +91,7 @@ class ReadmeGuardTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         out = json.loads(buf.getvalue())
         self.assertEqual(out["decision"], "continue")
-        self.assertIn("readme-craft hook failed: boom", out["reason"])
+        self.assertIn("readme-guard hook failed: boom", out["reason"])
 
 
 if __name__ == "__main__":
