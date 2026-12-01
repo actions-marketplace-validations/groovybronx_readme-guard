@@ -1,5 +1,8 @@
 name: Readme Guard Validator
 description: Validate README links, anchors, cited commands, and placeholders against repository manifests.
+branding:
+  icon: shield
+  color: purple
 inputs:
   readme:
     description: Path to the README file (ignored when recursive is true)
