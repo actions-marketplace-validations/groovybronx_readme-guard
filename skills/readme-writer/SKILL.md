@@ -11,21 +11,24 @@ Inspired by the modular-section approach of readme.so: a README is a list of wel
 
 ### 1. Analyze the repository
 
-Read, when present: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Makefile`, `plugin.json`, `skills/*/SKILL.md`, `rules/AGENTS.md`, `hooks.json`, `LICENSE*`, `.github/workflows/*`, `.github/FUNDING.yml`, resource/template directories (`resources/`, `templates/`, `schemas/`), and the top-level directory layout. Extract:
+Read, when present: `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Makefile`, `plugin.json`, `skills/*/SKILL.md`, `rules/AGENTS.md`, `hooks.json`, `LICENSE*`, `.github/workflows/*`, `.github/FUNDING.yml`, `assets/` / `docs/` (logos, screenshots, benchmark charts), resource/template directories (`resources/`, `templates/`, `schemas/`), and the top-level directory layout. Extract:
 
-- project name, purpose, repository URL (`repository` field or git remote), and project type (library, CLI, app, plugin);
+- project name, purpose, core problem solved, repository URL (`repository` field or git remote), and project type (library, CLI, app, plugin);
 - real install, build, run, and test commands (from scripts/targets, never invented);
-- exposed components (skills, rules, CLI flags/exit codes, section templates, schemas, or checks);
-- license identifier and existing README content to preserve.
+- exposed components (skills, rules, CLI flags/exit codes, MCP tools, section templates, schemas, or checks);
+- architectural principles, measured benchmarks/charts in `docs/`, license identifier, and existing README content to preserve.
 
 ### 2. Choose the sections
 
-Templates live in `resources/sections/`. Pick by project type:
+Structure the README **benefits-first, technical-details-second** so a reader immediately understands the value before diving into setup and internals. Templates live in `resources/sections/`. Pick by project type:
 
 | Section template                         | Library  |   CLI    |   App    |  Plugin  |
 | ---------------------------------------- | :------: | :------: | :------: | :------: |
-| `title-badges`, `description`            |    ✔     |    ✔     |    ✔     |    ✔     |
-| `features`                               |    ✔     |    ✔     |    ✔     |    ✔     |
+| `title-badges` (centered hero)           |    ✔     |    ✔     |    ✔     |    ✔     |
+| `why`                                    |    ✔     |    ✔     |    ✔     |    ✔     |
+| `proof` (benchmarks/charts in `docs/`)   | optional | optional | optional | optional |
+| `use-cases` (replaces flat `features`)   |    ✔     |    ✔     |    ✔     |    ✔     |
+| `designed-differently`                   |    ✔     |    ✔     |    ✔     |    ✔     |
 | `screenshots`                            |          |          |    ✔     |    ✔     |
 | `prerequisites`, `installation`, `usage` |    ✔     |    ✔     |    ✔     |    ✔     |
 | `configuration`                          |          |    ✔     |    ✔     |    ✔     |
@@ -33,9 +36,18 @@ Templates live in `resources/sections/`. Pick by project type:
 | `testing`                                |    ✔     |    ✔     |    ✔     |    ✔     |
 | `project-structure`                      |          |          |    ✔     |    ✔     |
 | `roadmap`                                | optional | optional | optional | optional |
-| `contributing`, `license`                |    ✔     |    ✔     |    ✔     |    ✔     |
+| `contributing`, `license`, `footer-cta`  |    ✔     |    ✔     |    ✔     |    ✔     |
 
-Final order: title, description, (optional Table of Contents when the README has 6 or more `##` sections), features, screenshots, prerequisites, installation, usage, configuration, API reference, testing, project structure, roadmap, contributing, license.
+Final order:
+
+1. **Centered hero** (`title-badges`): `<div align="center">` with optional logo + `# <Project Name>` (blank lines around it) + tagline + 3–5 `for-the-badge` badges.
+2. **Why `<Project Name>`?** (`why`): the concrete problem solved before technical details (and optional Table of Contents when the README has 6 or more `##` headings).
+3. **Built for Efficiency / Proof** (`proof`, optional): measured metrics or charts when present in `docs/`.
+4. **What You Can Do** (`use-cases`): capabilities grouped by concrete user workflows/use cases (prefer this over a flat `features` list).
+5. **Designed Differently** (`designed-differently`): core architectural principles.
+6. **Screenshots** (`screenshots`, optional for App/Plugin): visual previews when real images exist.
+7. **Get Started & Try It** (`prerequisites`, `installation`, `usage`): prerequisites, 1-block installation, and minimal working examples.
+8. **Reference & Community** (`configuration`, `api-reference`, `testing`, `project-structure`, `roadmap`, `contributing`, `license`, `footer-cta`): technical reference, contribution guide, license, and centered footer CTA.
 
 ### 3. Resolve the license
 
@@ -51,9 +63,9 @@ Never pick a license on the user's behalf and never change an existing license w
 ### 4. Draft
 
 - Read each chosen template, fill the skeleton using data from step 1 and the license from step 3.
-- Document exposed components concretely (for example, list available section templates, CLI flags and exit codes, plugin skills/rules, or validator checks) rather than summarizing them in a single generic bullet.
-- Add 3 to 5 clickable badges in `title-badges` following `resources/badges.md` (never invent `OWNER/REPO` or unconfigured services), and an optional Table of Contents after the description when the README has 6 or more `##` headings.
-- Remove any section you cannot fill with real information instead of leaving a placeholder.
+- Document exposed components concretely (for example, list available section templates, CLI flags and exit codes, plugin skills/rules, MCP tools, or validator checks) grouped under real use cases in `use-cases` rather than a generic bullet list.
+- Build the centered hero in `title-badges` (`<div align="center">` with optional logo, blank lines around `# <Project Name>`, a plain/bold tagline, and 3 to 5 clickable `for-the-badge` badges following `resources/badges.md` — never invent `OWNER/REPO` or unconfigured services), and add an optional Table of Contents after `why` when the README has 6 or more `##` headings.
+- Remove any section you cannot fill with real information instead of leaving a placeholder (omit `proof` if no real metrics/charts exist, and omit `<img>` in `title-badges` if no logo exists).
 - When a README already exists, update outdated sections in place and keep valuable content.
 - Language: English by default; produce a French version only if asked, as `README.fr.md`.
 

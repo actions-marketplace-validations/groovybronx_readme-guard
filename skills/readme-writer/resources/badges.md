@@ -4,10 +4,10 @@ Badges summarize project status, distribution, and stack at a glance. Every badg
 
 ## Best Practices
 
-- **Keep it concise**: include **3 to 5 badges** maximum right under the H1 title so the description stays above the fold.
+- **Keep it concise**: include **3 to 5 badges** maximum inside the centered hero block under the H1 title and tagline so the value proposition stays above the fold.
 - **Make every badge clickable**: wrap each badge image in a Markdown link to its source (`[![Label](badge-url)](target-url)`).
 - **Avoid permanent red badges**: omit badges for failing, unmaintained, or unconfigured services.
-- **Consistent style**: pick one Shields.io style across the row (default `flat`, or `flat-square` / `for-the-badge`).
+- **Consistent style**: pick one Shields.io style across the row — prefer `style=for-the-badge` for the centered product hero (append `?style=for-the-badge`, or `&style=for-the-badge` when query parameters like `?logo=...` are already present), or use `flat` / `flat-square` consistently.
 
 ## 1. Project Status & CI/CD
 
