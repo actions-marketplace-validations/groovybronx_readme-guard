@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml/badge.svg)](https://github.com/groovybronx/readme-craft/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg?logo=python&logoColor=white)](https://www.python.org/)
 
 An Antigravity plugin that writes, updates, and validates project `README.md` files from real repository data.
 
@@ -27,8 +27,10 @@ Inspired by the modular-section approach of [readme.so](https://readme.so), it i
 - **14 modular section templates**: Original Markdown skeletons in [resources/sections/](skills/readme-writer/resources/sections) covering libraries, CLIs, apps, and plugins.
 - **Curated badge guide**: [resources/badges.md](skills/readme-writer/resources/badges.md) covers CI/CD, release/license, and stack/community badges (3–5 clickable badges max, real services only).
 - **Interactive license resolution**: Detects missing license declarations and guides the user through [resources/licenses.md](skills/readme-writer/resources/licenses.md) without guessing.
-- **Zero-execution validator**: [validate_readme.py](skills/readme-writer/scripts/validate_readme.py) checks relative links, heading anchors, cited `npm`/`pnpm`/`yarn`/`bun`/`make`/`uv`/`poetry` commands, empty sections, and leftover placeholders without executing commands or fetching external URLs.
-- **Always-on rule**: [rules/AGENTS.md](rules/AGENTS.md) enforces skill-first drafting, real-data accuracy, and mandatory validation whenever a README is created or edited.
+- **Zero-execution validator**: [validate_readme.py](skills/readme-writer/scripts/validate_readme.py) checks relative links (inline, reference, HTML `<img>`/`<a>`), same-file and cross-file heading anchors, cited commands (`npm`, `pnpm`, `yarn`, `bun`, `make`, `uv`, `poetry`, `cargo`, `python -m`, `just`, `task`, `deno task`, `go run`), prerequisite versions, ASCII project trees, empty sections, and leftover placeholders without executing commands or fetching external URLs.
+- **Automatic validation hook**: [hooks.json](hooks.json) and [hooks/readme_guard.py](hooks/readme_guard.py) track modified README files during a turn (`PostToolUse`) and validate them automatically before the agent finishes (`Stop`).
+- **Lean always-on rule**: [rules/AGENTS.md](rules/AGENTS.md) enforces `Skill-first` drafting and `Real data only` accuracy.
+- **Standalone CI & pre-commit support**: Use the validator outside Antigravity via [.pre-commit-hooks.yaml](.pre-commit-hooks.yaml) or the composite [action.yml](action.yml).
 
 ## Generated README Sections
 
@@ -70,7 +72,7 @@ Every generated or updated README is assembled in canonical order from general (
 
 ## Prerequisites
 
-- Python 3.11+ (uses stdlib `tomllib`; no third-party dependencies)
+- Python 3.9+ (stdlib only, zero third-party dependencies; Python 3.11+ is required for `pyproject.toml` and `Cargo.toml` checks via `tomllib`, otherwise an explicit `toml-unavailable` warning is emitted)
 
 ## Installation
 
@@ -108,20 +110,45 @@ python3 skills/readme-writer/scripts/validate_readme.py --root . --recursive
 Exit codes:
 
 - `0`: no errors (warnings and info notes may still be printed unless `--strict` is set)
-- `1`: one or more `error` findings (`broken-link`, `broken-anchor`, `missing-manifest`, `unknown-script`, `unknown-target`), or `warning` findings when `--strict` is set
-- `2`: usage or I/O error (missing README, invalid JSON/TOML manifest)
+- `1`: one or more `error` findings (`broken-link`, `broken-anchor`, `missing-manifest`, `unknown-script`, `unknown-target`, `missing-path`), or `warning` findings (`empty-section`, `license-undeclared`, `missing-description`, `missing-license`, `missing-title`, `missing-usage`, `module-not-found`, `placeholder`, `prerequisite-mismatch`, `stale-tree-entry`, `toml-unavailable`, `too-many-badges`, `undefined-reference`, `unlinked-badge`, `unparsable-command`) when `--strict` is set
+- `2`: usage or I/O error (missing README, invalid JSON/TOML manifest, unexpected runtime error)
+
+### Pre-commit Hook
+
+Add to `.pre-commit-config.yaml` in any repository:
+
+```yaml
+repos:
+  - repo: https://github.com/groovybronx/readme-craft
+    rev: v1.1.0
+    hooks:
+      - id: validate-readme
+```
+
+### GitHub Action
+
+Add to a workflow in `.github/workflows/`:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: groovybronx/readme-craft@v1.1.0
+  with:
+    strict: "true"
+    recursive: "true"
+```
 
 ## Configuration
 
-- **Always-on behavior**: [rules/AGENTS.md](rules/AGENTS.md) defines five rules (`Skill-first`, `Real data only`, `Validate before finishing`, `Language`, and `No unrequested rewrites`).
+- **Always-on behavior**: [rules/AGENTS.md](rules/AGENTS.md) defines two rules (`Skill-first` for substantial edits, `Real data only`).
+- **Automatic validation hook**: [hooks.json](hooks.json) configures `readme-craft-track` (`PostToolUse`) and `readme-craft-validate` (`Stop`). Set `"enabled": false` on either hook in `hooks.json` to disable it.
 - **Section templates**: Customize or extend the Markdown skeletons in [skills/readme-writer/resources/sections/](skills/readme-writer/resources/sections).
 - **Badges & licenses**: Edit [skills/readme-writer/resources/badges.md](skills/readme-writer/resources/badges.md) for badge presets or [skills/readme-writer/resources/licenses.md](skills/readme-writer/resources/licenses.md) to adjust the interactive license choices.
 
 ## Testing
 
 ```bash
-cd skills/readme-writer/scripts
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s skills/readme-writer/scripts/tests -v
+python3 -m unittest discover -s hooks/tests -v
 ```
 
 ## Project Structure
@@ -129,10 +156,21 @@ python3 -m unittest discover -s tests -v
 ```text
 readme-craft/
 ├── plugin.json                              # Plugin manifest and suggested prompts
+├── hooks.json                               # PostToolUse + Stop validation hooks
+├── action.yml                               # Composite GitHub Action
+├── .pre-commit-hooks.yaml                   # Pre-commit hook definition
+├── ruff.toml                                # Ruff lint/format configuration
+├── mypy.ini                                 # Mypy strict type-check configuration
 ├── README.md                                # Plugin documentation
 ├── LICENSE                                  # MIT license text
+├── SECURITY.md                              # Vulnerability disclosure policy
+├── .github/                                 # CI workflow, CODEOWNERS, Dependabot
 ├── assets/
 │   └── logo.svg                             # Plugin icon
+├── hooks/
+│   ├── readme_guard.py                      # PostToolUse tracker & Stop validator
+│   └── tests/
+│       └── test_readme_guard.py             # Hook unit tests
 ├── rules/
 │   └── AGENTS.md                            # Always-on README Craft rules
 └── skills/
@@ -152,7 +190,7 @@ readme-craft/
 ## Contributing
 
 Contributions are welcome. Open an issue to discuss a change, then submit a pull request.
-Run the unit test suite (`python3 -m unittest discover -s tests -v`) and validate this README with `validate_readme.py` before pushing.
+Run the unit test suites (`python3 -m unittest discover -s skills/readme-writer/scripts/tests -v` and `python3 -m unittest discover -s hooks/tests -v`) and validate this README with `validate_readme.py` before pushing.
 
 ## License
 

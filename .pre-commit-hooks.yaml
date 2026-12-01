@@ -1,0 +1,8 @@
+- id: validate-readme
+  name: Validate README files
+  description: Validate README links, anchors, cited commands, and placeholders against repository manifests.
+  entry: skills/readme-writer/scripts/validate_readme.py
+  language: script
+  args: [--root, ., --recursive]
+  pass_filenames: false
+  files: (^|/)README[^/]*\.md$

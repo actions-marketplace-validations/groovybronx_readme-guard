@@ -59,12 +59,16 @@ Never pick a license on the user's behalf and never change an existing license w
 
 ### 5. Validate
 
-Run from the repository root:
+Run from the repository root using `scripts/validate_readme.py` relative to this `SKILL.md` directory:
 
 ```bash
-python3 <plugin>/skills/readme-writer/scripts/validate_readme.py README.md --root .
+python3 scripts/validate_readme.py README.md --root .
 ```
 
+The plugin also ships a `PostToolUse` + `Stop` lifecycle hook (`hooks.json` / `hooks/readme_guard.py`) that automatically validates any modified README at the end of a turn.
+
 For CI or strict checks, pass `--strict` (exit `1` on warnings too). For monorepos, pass `--recursive --root .` to validate every `README.md` against its local package manifest while resolving relative links across the repository.
+
+Supported command checks cover `npm`/`pnpm`/`yarn`/`bun`, `make`, `uv`/`poetry`, `cargo run --bin/--example`, `python -m`, `just`, `task`, `deno task`, and `go run ./`, plus prerequisite version alignment and ASCII project-tree verification. Requires Python 3.9+ (Python 3.11+ for TOML manifests; older versions emit an explicit `toml-unavailable` warning).
 
 Fix every `error` and review each `warning`. The script never executes README commands and never fetches external URLs. Exit codes: `0` clean, `1` errors found (or warnings with `--strict`), `2` usage or I/O error. Then confirm the quality bar in `resources/checklist.md`.

@@ -9,14 +9,43 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
-      - name: Run unit tests
-        run: python3 -m unittest discover -s skills/readme-writer/scripts/tests -v
+          python-version: "3.13"
+      - name: Install lint and type-check tools
+        run: python -m pip install "ruff==0.15.10" "mypy>=1.14,<2"
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Mypy strict check
+        run: mypy
+
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - python-version: "3.9"
+            os: ubuntu-24.04
+          - python-version: "3.11"
+            os: ubuntu-latest
+          - python-version: "3.12"
+            os: ubuntu-latest
+          - python-version: "3.13"
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "${{ matrix.python-version }}"
+      - name: Run validator unit tests
+        run: python -m unittest discover -s skills/readme-writer/scripts/tests -v
+      - name: Run hook unit tests
+        run: python -m unittest discover -s hooks/tests -v
       - name: Validate README
-        run: python3 skills/readme-writer/scripts/validate_readme.py README.md --root . --strict
+        run: python skills/readme-writer/scripts/validate_readme.py README.md --root . --strict

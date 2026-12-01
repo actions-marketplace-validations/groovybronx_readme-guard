@@ -1,8 +1,8 @@
 {
   "name": "readme-craft",
   "displayName": "README Craft",
-  "version": "1.0.0",
-  "description": "Write and update high-quality README files from real project data, using modular section templates and a validator that checks relative links, anchors, cited commands and leftover placeholders.",
+  "version": "1.1.0",
+  "description": "Write and update high-quality README files from real project data, using modular section templates, an automatic validation hook, and a zero-execution validator.",
   "author": {
     "name": "README Craft Contributors"
   },

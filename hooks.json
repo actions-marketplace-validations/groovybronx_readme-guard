@@ -1,0 +1,25 @@
+{
+  "readme-craft-track": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/readme_guard.py track",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "readme-craft-validate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/readme_guard.py stop",
+        "timeout": 30
+      }
+    ]
+  }
+}
